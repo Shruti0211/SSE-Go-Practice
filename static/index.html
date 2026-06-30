@@ -1,0 +1,154 @@
+<!--
+ Copyright 2026 smahajkt
+ 
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+ 
+     http://www.apache.org/licenses/LICENSE-2.0
+ 
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSE Demo</title>
+
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            margin: 40px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        #status {
+            margin-top: 20px;
+            font-size: 18px;
+        }
+
+        #events {
+            margin-top: 20px;
+            border: 1px solid #ddd;
+            padding: 20px;
+            min-height: 250px;
+            background: #f8f8f8;
+        }
+
+        .event {
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>Server Sent Events Demo</h1>
+
+<button id="startBtn">
+    Start Job
+</button>
+
+<div id="status">
+    Waiting...
+</div>
+
+<div id="events"></div>
+
+<script>
+
+const startButton = document.getElementById("startBtn");
+const status = document.getElementById("status");
+const events = document.getElementById("events");
+
+let eventSource = null;
+
+startButton.onclick = async () => {
+
+    // Close previous connection if one exists.
+    if(eventSource){
+        eventSource.close();
+    }
+
+    events.innerHTML = "";
+    status.innerHTML = "Starting Job...";
+
+    // Generate a unique Job ID.
+    const jobId = "job-" + Date.now();
+
+    // Start the backend job.
+    await fetch("/jobs?id=" + jobId, {
+        method: "POST"
+    });
+
+    // Open the SSE connection.
+    eventSource = new EventSource("/events/" + jobId);
+
+    eventSource.addEventListener("status", (event) => {
+
+        status.innerHTML = event.data;
+
+        addEvent(
+            "STATUS",
+            event.data
+        );
+
+    });
+
+    eventSource.addEventListener("progress", (event) => {
+
+        status.innerHTML = "Progress : " + event.data + "%";
+
+        addEvent(
+            "PROGRESS",
+            event.data + "%"
+        );
+
+    });
+
+    eventSource.addEventListener("completed", (event) => {
+
+        status.innerHTML = event.data;
+
+        addEvent(
+            "COMPLETED",
+            event.data
+        );
+
+        eventSource.close();
+
+    });
+
+};
+
+function addEvent(type, message){
+
+    const div = document.createElement("div");
+
+    div.className = "event";
+
+    div.innerHTML =
+        "<b>" +
+        type +
+        "</b> : " +
+        message;
+
+    events.appendChild(div);
+
+}
+
+</script>
+
+</body>
+</html>
